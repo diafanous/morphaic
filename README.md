@@ -8,6 +8,7 @@ The desktop app integrates minimize, maximize/restore and close into a glass bub
 
 - Clearer grayscale contrast and slightly larger text. New color grading, film grain and gradient-map controls use collapsible panels.
 - Imports start neutral: no scatter, rotation, size variance or drawing pull, one opaque layer. Unchanged single-image imports are resized as one image to avoid seams on odd pixel dimensions.
+- With two or more images, each image has **dominance** and **image opacity** sliders and a **link settings** toggle. Linked images share these values. Lower dominance keeps fewer sections of that image and puts them lower in each layer. 50% dominance (shown as 100%) is neutral. The **dominance first ↔ last** slider in the layers panel moves dominance across all images in their list order.
 - Right-click the canvas (or focus it and press Shift+F10) for reset canvas, remove attached images and quick export using the current export settings. Removing sources and resets can be undone.
 - The top-bar reset restores neutral edits, original source sizes/pages and default export settings while retaining attached images. Its confirmation includes a persistent "don't show me this again" preference. Canvas reset retains the chosen export format and resolution.
 - Color grading adds exposure, temperature, tint and saturation. Gradient maps support up to 16 editable color/brightness stops, presets, reversal and blend amount. These share the existing preview/export pipeline, including animations and collage-based reliefs.

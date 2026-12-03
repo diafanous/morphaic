@@ -414,7 +414,8 @@ const SL = {
            ['draw', 'drawing pull', 0, 1, .01, 0, pc]],
   tone: [['con', 'contrast', -1, 1, .01, 0, sg], ['lb', 'black point', 0, 254, 1, 0, v => v], ['lw', 'white point', 1, 255, 1, 255, v => v],
          ['lg', 'gamma', .2, 5, .01, 1, v => v.toFixed(2)]],
-  layers: [['layers', 'layers', 1, 16, 1, 1, v => v], ['opacity', 'opacity', .05, 1, .01, 1, pc]],
+  layers: [['layers', 'layers', 1, 16, 1, 1, v => v], ['opacity', 'opacity', .05, 1, .01, 1, pc],
+           ['dom_shift', 'dominance first ↔ last', -1, 1, .01, 0, v => v === 0 ? 'even' : (v < 0 ? 'first ' : 'last ') + Math.round(Math.abs(v) * 100) + '%']],
   grading: [['exposure', 'exposure', -3, 3, .05, 0, v => v.toFixed(2) + ' EV'], ['temperature', 'temperature', -1, 1, .01, 0, sg], ['tint', 'tint', -1, 1, .01, 0, sg], ['saturation', 'saturation', 0, 2, .01, 1, pc]],
   grain: [['grain', 'grain amount', 0, 1, .01, 0, pc], ['grain_size', 'grain size', .25, 8, .25, 1, v => v.toFixed(2)]],
   gradient: [['gradient_amount', 'gradient amount', 0, 1, .01, 0, pc]],
@@ -590,6 +591,7 @@ function info(keep) {   // keep: id of the field being typed in, so it isn't rew
 // ---- sources
 const esc = s => s.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
 function files() {
+  if (SLIDER.dom_shift) SLIDER.dom_shift.r.closest('.sl').hidden = st.files.length < 2;
   const unit=$('#unit');$('#sourceUnitsRow').append(unit);unit.value=st.unit;$('#sourceUnitsRow').hidden=st.files.length>0;
   $('#files').replaceChildren();
   st.files.forEach((f, i) => {
@@ -604,6 +606,36 @@ function files() {
     w.oninput = () => { if (!(+w.value > 0)) return; f.w = toIn(+w.value); f.edited = true; d.querySelector('.h').textContent = show(f.w * f.aspect); d.querySelector('.tag').textContent = 'size set by you'; d.querySelector('.tag').className = 'tag'; syncOut(); info(); draw(false); };
     if (pg) pg.oninput = () => { f.page = Math.min(Math.max(+pg.value | 0, 1), f.pages); draw(false); };
     d.querySelector('button').onclick = () => removeSources(f.id);
+    if (st.files.length > 1) {   // per-image settings; linked images share them
+      const link = document.createElement('label');
+      link.className = 'row'; link.title = 'linked images share dominance and opacity';
+      link.innerHTML = `<input type="checkbox" aria-label="link settings of ${esc(f.name)}"><span class="grow">link settings</span>`;
+      const box = link.querySelector('input'); box.checked = !!f.linked;
+      box.onchange = () => {
+        beginHistory(); f.linked = box.checked;
+        const peer = st.files.find(g => g !== f && g.linked);   // joining a group takes on its values
+        if (f.linked && peer) { f.dom = peer.dom ?? .5; f.op = peer.op ?? 1; }
+        files(); draw(false);
+      };
+      d.append(link);
+      for (const [key, label, def, fmt] of [['dom', 'dominance', .5, v => Math.round(v * 200) + '%'], ['op', 'image opacity', 1, v => Math.round(v * 100) + '%']]) {
+        const row = document.createElement('div');
+        row.className = 'sl'; row.title = 'double-click to reset';
+        row.innerHTML = `<span>${label}</span><input class="val" readonly aria-label="${label} value"><input type="range" min="0" max="1" step=".01" aria-label="${label} of ${esc(f.name)}">`;
+        const r = row.querySelector('[type=range]'), o = row.querySelector('.val');
+        const show1 = () => { o.value = fmt(+r.value); r.style.setProperty('--p', r.value * 100 + '%'); };
+        const apply = v => { for (const g of f.linked ? st.files.filter(g => g.linked) : [f]) g[key] = v; };
+        r.value = f[key] ?? def; show1(); r.dataset.key = key; r.sync = show1; f[key] ??= def;
+        r.oninput = () => {
+          beginHistory(); apply(+r.value); show1();
+          if (f.linked) document.querySelectorAll(`#files [data-key=${key}]`).forEach((e, i) => { if (st.files[i]?.linked && e !== r) { e.value = r.value; e.sync(); } });
+          draw(true);
+        };
+        r.onchange = () => { if (f.linked) files(); draw(false); };
+        row.ondblclick = () => { beginHistory(); r.value = def; apply(def); files(); draw(false); };
+        d.append(row);
+      }
+    }
     $('#files').append(d);
   });
 }
@@ -682,7 +714,7 @@ $('#bg').value = st.bg; $('#dpi').value = st.dpi; $('#seedn').textContent = st.s
 // ---- render: one request in flight; sliders drag at half resolution, then sharpen on release
 const body = () => JSON.stringify({
   p: {...P, ...st.map, ...st.cut, seed: st.seed, bg: st.bg, w: st.w || 8.5, h: st.h || 11, dpi: st.dpi, pv: st.pv, unit:st.unit, grid_visible:st.grid,
-      pts: strokes.flat().map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)])},
+      pts: strokes.flat().map(([x, y]) => [+x.toFixed(4), +y.toFixed(4)]), dom: st.files.map(f => f.dom ?? .5), src_op: st.files.map(f => f.op ?? 1)},
   sources: st.files.map(f => ({id: f.id, w: f.w, page: f.page - 1})),
   map: st.fmt === 'map', grid: st.grid, lines: $('#lines').checked, luminosity:{...st.lum,source:'collage'}});
 let busy = false, again = null;
