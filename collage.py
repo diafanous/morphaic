@@ -41,6 +41,7 @@ SPEC = dict(
     draw=(0, 1, 0), blur=(0, 1, 0),                           # pull toward drawn strokes, edge softness
     con=(-1, 1, 0), lb=(0, 254, 0), lw=(1, 255, 255), lg=(0.2, 5, 1),   # contrast, levels black / white / gamma
     layers=(1, 16, 1), opacity=(0.05, 1, 1), seed=(0, 9999, 1),
+    dom_shift=(-1, 1, 0),                                      # layer dominance: tilt from the first source (-1) to the last (+1)
     w=(0.001, 200, 8.5), h=(0.001, 200, 11), dpi=(10, 1200, 300), pv=(200, 3000, 1000),  # canvas in, dpi, preview px
     m1o=(0, 1, 0.8), m2o=(0, 1, 0.8), m3o=(0, 1, 1),          # migration map: line opacity per layer
     m1a=(0, 1, 1), m2a=(0, 1, 0), m3a=(0, 1, 0),              # migration map: paper opacity per layer (0 = no paper)
@@ -84,8 +85,27 @@ def clean(raw):
     if not isinstance(colors,dict):colors={}
     p['line_shape_colors']={key:colors[key] if isinstance(colors.get(key),str) and re.fullmatch(r'#[0-9a-fA-F]{6}',colors[key]) else default
                             for key,default in LINE_SHAPE_COLORS.items()}
+    dom = raw.get('dom')
+    op = raw.get('src_op')
+    p['src_op'] = [effects.number(v, 0, 1, 1) for v in op[:1000]] if isinstance(op, list) else []
+    p['dom'] = [effects.number(v, 0, 1, 0.5) for v in dom[:1000]] if isinstance(dom, list) else []
     p.update(shapes.clean(raw))
     return p
+
+
+def dominance(p, n):
+    """Per-source weight in [0, 1] (the strongest source is 1). Equal weights change nothing.
+
+    Per-source sliders (dom, 0.5 = neutral) scale each source; dom_shift tilts linearly from the first
+    source to the last. A lower weight keeps fewer of that source's sections and sinks them in each layer."""
+    if n < 2:
+        return [1.0] * n
+    d = list(p.get('dom') or [])[:n]
+    d += [0.5] * (n - len(d))
+    b = p.get('dom_shift', 0)
+    w = [2 * d[i] * max(0.0, 1 + b * (2 * i / (n - 1) - 1)) for i in range(n)]
+    top = max(w)
+    return [v / top for v in w] if top > 0 else [1.0] * n
 
 
 def tone_lut(p):
@@ -206,6 +226,7 @@ def layout(p, sizes, W, H):
     cells = _cells(*_grid(p, W, H)) if p["gs"] > 0 else None
     pts = [(x * W, y * H) for x, y in p["pts"]] if p["draw"] > 0 else []
     parts = [_portions(p, si) for si in range(len(sizes))]
+    weight = dominance(p, len(sizes))
     out = []
     for _ in range(int(p["layers"])):
         layer, free = [], list(cells or [])   # each layer hands out every grid cell once, so sections spread over the grid instead of piling on a few
@@ -215,7 +236,7 @@ def layout(p, sizes, W, H):
                 for r in range(rows):
                     for c in range(cols):
                         keep, sv, an, rx, ry, z = (rng.random() for _ in range(6))
-                        if keep > p["density"]:
+                        if keep > p["density"] * weight[si]:
                             continue
                         s = p["scale"] * (1 + p["var"] * (2 * sv - 1))
                         u0, v0 = a0 + c * fw, b0 + r * fh
@@ -229,6 +250,8 @@ def layout(p, sizes, W, H):
                         if pts:
                             qx, qy = min(pts, key=lambda q: (q[0] - x) ** 2 + (q[1] - y) ** 2)
                             x, y = x + (qx - x) * p["draw"], y + (qy - y) * p["draw"]
+                        if weight[si] < 1:
+                            z = z ** (1 / max(weight[si], 1e-3))   # weaker sources sink toward the bottom of the layer
                         layer.append((z, (si, (u0, v0, u0 + fw, v0 + fh), x, y, sw * fw * s, sh * fh * s,
                                           p["rot"] * (2 * an - 1), bx, by, sw * fw, sh * fh)))
         out += [pc for _, pc in sorted(layer, key=lambda t: t[0])]
@@ -257,7 +280,7 @@ def render(p, items, ppi, resample, pieces=None, grain_texture=None, compositor=
 
     # Unedited imports are one continuous image. Resampling fractional cut
     # boxes independently softens odd-size images and can introduce seams.
-    neutral = (len(items) == 1 and p['scale'] == p['density'] == p['layers'] == p['opacity'] == p['ps'] == 1
+    neutral = (len(items) == 1 and all(v == 1 for v in p.get('src_op') or []) and p['scale'] == p['density'] == p['layers'] == p['opacity'] == p['ps'] == 1
                and p['var'] == p['rot'] == p['scatter'] == p['blur'] == p['gs'] == 0
                and (not p['pts'] or p['draw'] == 0) and not p['multi_shape'] and p['cut_shape'] == 'rectangle'
                and math.isclose(items[0][1], W) and math.isclose(items[0][2], H))
@@ -267,7 +290,8 @@ def render(p, items, ppi, resample, pieces=None, grain_texture=None, compositor=
         return effects.grain(canvas, p, ppi, grain_texture)
 
     def prep(pc):
-        opacity = p['opacity'] * (pc[11] if len(pc) > 11 else 1)
+        si = pc[0]
+        opacity = p['opacity'] * (pc[11] if len(pc) > 11 else 1) * (p['src_op'][si] if si < len(p.get('src_op') or []) else 1)
         if opacity <= 0:
             return None
         si, (u0, v0, u1, v1), cx, cy, w, h, ang = pc[:7]
