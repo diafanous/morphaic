@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>diafanous</title>
+<style>
+/* Fonts: put the files in fonts/. The fallbacks apply when the files are missing. */
+@font-face{font-family:"Overused Grotesk";src:url(fonts/OverusedGrotesk-VF.woff2) format("woff2");font-weight:300 900;font-display:swap}
+@font-face{font-family:"Apfel Grotesk";src:url(fonts/ApfelGrotezk-Regular.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Paper Mono";src:url(fonts/PaperMono-Regular.woff2) format("woff2");font-display:swap}
+:root{
+  --bg:#efeee9;--fg:#141414;--mute:#8a8984;--line:#d3d1ca;--acc:#ff4d1a;
+  --sans:"Overused Grotesk","Helvetica Neue",Arial,sans-serif;
+  --disp:"Apfel Grotesk","Overused Grotesk","Helvetica Neue",Arial,sans-serif;
+  --mono:"Paper Mono",ui-monospace,"SFMono-Regular",Menlo,monospace;
+  --pad:clamp(14px,2.2vw,28px);
+}
+*{box-sizing:border-box;margin:0}
+html,body{background:var(--bg);color:var(--fg);font:15px/1.4 var(--sans);-webkit-font-smoothing:antialiased}
+a{color:inherit}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.mono{font:11px/1.3 var(--mono);text-transform:uppercase;letter-spacing:.04em}
+header{position:fixed;inset:0 0 auto;z-index:20;display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:var(--pad);mix-blend-mode:difference;color:#fff}
+header .name{font:500 18px var(--disp)}
+nav{display:flex;gap:clamp(10px,1.6vw,24px);flex-wrap:wrap;justify-content:flex-end}
+nav button{opacity:.55}nav button.on,nav button:hover{opacity:1}
+main{padding:calc(var(--pad)*4) var(--pad) var(--pad)}
+section{display:none}section.on{display:block}
+
+/* Index list */
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 18px}
+.filters button{border:1px solid var(--line);border-radius:99px;padding:4px 10px}
+.filters button.on{background:var(--fg);color:var(--bg);border-color:var(--fg)}
+.row{display:grid;grid-template-columns:3.5rem 1fr 9rem 4rem;gap:12px;align-items:baseline;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.row h3{font:400 clamp(26px,4.4vw,64px)/1 var(--disp);letter-spacing:-.02em;transition:transform .35s cubic-bezier(.2,.7,.2,1)}
+.row:hover h3{transform:translateX(12px)}
+.list.dim .row:not(:hover) h3{color:var(--mute)}
+.row .thumb{display:none}
+
+/* Cursor */
+#cur{position:fixed;left:0;top:0;z-index:50;pointer-events:none;width:10px;height:10px;margin:-5px 0 0 -5px;border-radius:50%;background:var(--acc);transition:width .25s,height .25s,margin .25s}
+#cur.big{width:64px;height:64px;margin:-32px 0 0 -32px;mix-blend-mode:multiply}
+#lab{position:fixed;z-index:51;pointer-events:none;color:var(--acc);transform:translate(18px,14px);white-space:nowrap}
+#prev{position:fixed;z-index:40;pointer-events:none;width:min(28vw,360px);aspect-ratio:4/5;opacity:0;transform:translate(-50%,-50%) scale(.92);transition:opacity .2s,transform .35s;background-size:cover;background-position:center}
+#prev.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+@media (hover:hover) and (pointer:fine){body,button,.row,a{cursor:none}}
+@media not ((hover:hover) and (pointer:fine)){#cur,#lab,#prev{display:none}}
+
+/* Project page */
+#proj{position:fixed;inset:0;z-index:30;background:var(--bg);overflow:auto;transform:translateY(100%);transition:transform .55s cubic-bezier(.7,0,.2,1)}
+#proj.on{transform:none}
+#proj .in{padding:calc(var(--pad)*4) var(--pad) var(--pad);display:grid;grid-template-columns:repeat(12,1fr);gap:var(--pad)}
+#proj h1{grid-column:1/-1;font:400 clamp(48px,11vw,180px)/.88 var(--disp);letter-spacing:-.04em}
+#proj .meta{grid-column:1/4;display:flex;flex-direction:column;gap:12px}
+#proj .body{grid-column:5/11;font-size:clamp(17px,1.5vw,22px);line-height:1.35}
+#proj .body p+p{margin-top:1em}
+#proj .imgs{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,1fr);gap:var(--pad)}
+#proj .imgs .ph:first-child{grid-column:1/-1;aspect-ratio:16/8}
+#proj .conn{grid-column:1/-1;border-top:1px solid var(--line);padding-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:var(--pad)}
+#proj .chips{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+#proj .chip{border:1px solid var(--fg);padding:8px 12px;border-radius:99px}
+#proj .chip:hover{background:var(--fg);color:var(--bg)}
+#close{position:fixed;right:var(--pad);bottom:var(--pad);z-index:31;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:99px;display:none}
+#proj.on~#close{display:block}
+.ph{aspect-ratio:4/3;background-size:cover;background-position:center}
+.ego{width:100%;aspect-ratio:16/10}
+
+/* Graphs */
+.graphwrap{position:relative;height:calc(100svh - var(--pad)*6);border-top:1px solid var(--line)}
+svg.g{width:100%;height:100%;touch-action:none;user-select:none}
+.g line{stroke:var(--line);stroke-width:1;transition:stroke .2s,opacity .2s}
+.g .n circle{fill:var(--bg);stroke:var(--fg);stroke-width:1;transition:r .2s,fill .2s}
+.g .n.tag circle{fill:var(--fg)}
+.g .n text{font:10px var(--mono);text-transform:uppercase;fill:var(--fg);transition:opacity .2s}
+.g.hl .n:not(.near) {opacity:.18}.g.hl line:not(.near){opacity:.1}
+.g line.near{stroke:var(--acc);stroke-width:1.5}
+.g .n.near.focus circle{fill:var(--acc);stroke:var(--acc)}
+.legend{position:absolute;left:0;bottom:0;display:flex;gap:14px;flex-wrap:wrap}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+
+/* Repository mind map */
+.repo{position:relative;height:calc(100svh - var(--pad)*6);border:1px solid var(--line);overflow:hidden;touch-action:none;background-image:radial-gradient(var(--line) 1px,transparent 1px);background-size:24px 24px}
+.repo .layer{position:absolute;left:50%;top:50%;transform-origin:0 0}
+.repo svg{position:absolute;left:-5000px;top:-5000px;width:10000px;height:10000px;overflow:visible;pointer-events:none}
+.repo svg line{stroke:var(--fg);stroke-width:1;opacity:.35}
+.card{position:absolute;width:200px;transform:translate(-50%,-50%);background:#fff;border:1px solid var(--fg);padding:10px;font-size:13px;user-select:none}
+.card.sel{outline:2px solid var(--acc)}
+.card .k{display:flex;justify-content:space-between;margin-bottom:6px;color:var(--mute)}
+.card img,.card iframe,.card video{width:100%;display:block;margin-bottom:6px;border:0}
+.card a{word-break:break-all}
+.card.note{background:#fffbd9}
+.tools{position:absolute;right:10px;top:10px;z-index:2;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.tools button,.tools label{background:var(--fg);color:var(--bg);padding:7px 11px;border-radius:99px;font:11px var(--mono);text-transform:uppercase}
+dialog{border:1px solid var(--fg);padding:18px;width:min(420px,92vw);background:var(--bg)}
+dialog form{display:grid;gap:10px}
+dialog input,dialog select,dialog textarea{font:inherit;padding:8px;border:1px solid var(--line);background:#fff;width:100%}
+dialog menu{display:flex;gap:8px;justify-content:flex-end;padding:0}
+dialog menu button{border:1px solid var(--fg);padding:6px 12px;border-radius:99px}
+.hint{position:absolute;left:10px;bottom:10px;color:var(--mute);max-width:60%}
+
+/* Mobile */
+@media (max-width:760px){
+  header{flex-direction:column;align-items:flex-start}
+  nav{justify-content:flex-start;gap:12px}
+  main{padding-top:calc(var(--pad)*6.5)}
+  .row{grid-template-columns:1fr auto;grid-template-areas:"thumb thumb" "title title" "type year"}
+  .row .no{display:none}.row h3{grid-area:title}.row .ty{grid-area:type}.row .yr{grid-area:year}
+  .row .thumb{display:block;grid-area:thumb;aspect-ratio:16/9;background-size:cover;background-position:center}
+  .row:hover h3{transform:none}
+  #proj .in{padding-top:calc(var(--pad)*5)}
+  #proj .meta,#proj .body,#proj .conn{grid-column:1/-1}
+  #proj .conn,#proj .imgs{grid-template-columns:1fr}
+  .card{width:160px}
+  .hint{display:none}
+}
+</style>
+</head>
+<body>
+<div id="cur"></div><div id="lab" class="mono"></div><div id="prev"></div>
+<header>
+  <button class="name" data-go="work">diafanous</button>
+  <nav class="mono">
+    <button data-go="work">Index</button>
+    <button data-go="atlas">Atlas</button>
+    <button data-go="repo">Repository</button>
+    <button data-go="about">About</button>
+  </nav>
+</header>
+<main>
+  <section id="s-work">
+    <div class="filters mono" id="filters"></div>
+    <div class="list" id="list"></div>
+  </section>
+  <section id="s-atlas">
+    <div class="graphwrap"><svg class="g" id="atlasG"></svg>
+      <div class="legend mono" id="legend"></div></div>
+  </section>
+  <section id="s-repo">
+    <div class="repo" id="board">
+      <div class="tools">
+        <button id="addBtn">+ Add</button>
+        <button id="linkBtn">Link</button>
+        <button id="delBtn">Delete</button>
+        <button id="expBtn">Export</button>
+        <label>Import<input type="file" id="impIn" accept=".json" hidden></label>
+      </div>
+      <div class="layer" id="layer"><svg id="edges"></svg></div>
+      <p class="hint mono">Drag to pan · wheel or pinch to zoom · drag cards · select two cards, then Link</p>
+    </div>
+  </section>
+  <section id="s-about">
+    <p style="font:400 clamp(28px,4vw,56px)/1.05 var(--disp);max-width:20ch">Architecture, writing, books, data visualization and software.</p>
+  </section>
+</main>
+<div id="proj"><div class="in" id="projIn"></div></div>
+<button id="close" class="mono">Close ✕</button>
+
+<dialog id="dlg"><form method="dialog" id="addForm">
+  <strong>Add to repository</strong>
+  <select name="kind"><option value="note">Note</option><option value="text">Text</option><option value="image">Image (URL)</option><option value="link">Webpage (URL)</option><option value="video">Video (URL)</option></select>
+  <input name="url" placeholder="URL (image, webpage, video)">
+  <textarea name="text" rows="4" placeholder="Text or caption"></textarea>
+  <input name="date" type="date">
+  <menu><button value="cancel" formnovalidate>Cancel</button><button value="ok">Add</button></menu>
+</form></dialog>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const TYPES={architecture:"#141414",writing:"#ff4d1a",book:"#2f5bff",data:"#18a36b",software:"#9b51e0"};
+const today=()=>new Date().toISOString().slice(0,10);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const fine=matchMedia("(hover:hover) and (pointer:fine)").matches;
+let DATA={projects:[],repository:[]};
+
+// Placeholder image when a project has no images.
+function ph(seed,i=0){
+  let h=0;for(const c of seed+i)h=(h*31+c.charCodeAt(0))%360;
+  const svg=`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30'><rect width='40' height='30' fill='hsl(${h} 12% 78%)'/><circle cx='${10+h%20}' cy='15' r='9' fill='hsl(${(h+40)%360} 18% 60%)'/></svg>`;
+  return "url('data:image/svg+xml,"+encodeURIComponent(svg).replace(/'/g,"%27")+"')";
+}
+const img=(p,i=0)=>p.images&&p.images[i]?`url('${encodeURI(p.images[i]).replace(/'/g,"%27")}')`:ph(p.id,i);
+
+/* ---------- Data loading ----------
+   The page reads data.json. Add ?feed=<URL of a raw JSON file, e.g. a GitHub Gist> to load
+   the repository from a remote file that you edit from any device. */
+async function load(){
+  try{DATA=await (await fetch("data.json",{cache:"no-store"})).json()}catch(e){}
+  const feed=new URLSearchParams(location.search).get("feed")||localStorage.getItem("feed");
+  if(feed){try{const r=await (await fetch(feed,{cache:"no-store"})).json();
+    if(r.repository)DATA.repository=r.repository; if(r.projects)DATA.projects=r.projects;
+    localStorage.setItem("feed",feed)}catch(e){console.warn("feed failed",e)}}
+  const local=localStorage.getItem("repo");
+  if(local)try{mergeRepo(JSON.parse(local))}catch(e){}
+}
+function mergeRepo(items){const ids=new Set(DATA.repository.map(n=>n.id));
+  items.forEach(n=>{if(ids.has(n.id))Object.assign(DATA.repository.find(m=>m.id===n.id),n);else DATA.repository.push(n)})}
+const saveRepo=()=>localStorage.setItem("repo",JSON.stringify(DATA.repository));
+
+/* ---------- Cursor ---------- */
+const cur=$("#cur"),lab=$("#lab"),prev=$("#prev");
+let mx=0,my=0,px=0,py=0;
+addEventListener("pointermove",e=>{mx=e.clientX;my=e.clientY;cur.style.transform=`translate(${mx}px,${my}px)`;lab.style.left=mx+"px";lab.style.top=my+"px"});
+(function loop(){px+=(mx-px)*.14;py+=(my-py)*.14;prev.style.left=px+"px";prev.style.top=py+"px";requestAnimationFrame(loop)})();
+function hoverOn(text,bg){lab.textContent=text||"";cur.classList.add("big");if(bg){prev.style.backgroundImage=bg;prev.classList.add("on")}}
+function hoverOff(){lab.textContent="";cur.classList.remove("big");prev.classList.remove("on")}
+
+/* ---------- Routing ---------- */
+function go(id){$$("section").forEach(s=>s.classList.toggle("on",s.id==="s-"+id));
+  $$("nav button").forEach(b=>b.classList.toggle("on",b.dataset.go===id));
+  if(id==="atlas")drawAtlas(); if(id==="repo")drawRepo(); }
+$$("[data-go]").forEach(b=>b.onclick=()=>{closeProj();location.hash=b.dataset.go});
+addEventListener("hashchange",route);
+function route(){const h=location.hash.slice(1);
+  if(h.startsWith("p/")){openProj(h.slice(2));return}
+  closeProj();go(["work","atlas","repo","about"].includes(h)?h:"work")}
+
+/* ---------- Index ---------- */
+let filter="all";
+function drawIndex(){
+  const types=["all",...new Set(DATA.projects.map(p=>p.type))];
+  $("#filters").innerHTML=types.map(t=>`<button data-f="${t}" class="${t===filter?"on":""}">${t}</button>`).join("");
+  $$("#filters button").forEach(b=>b.onclick=()=>{filter=b.dataset.f;drawIndex()});
+  const ps=DATA.projects.filter(p=>filter==="all"||p.type===filter).sort((a,b)=>b.year-a.year);
+  $("#list").innerHTML=ps.map((p,i)=>`<div class="row" data-id="${p.id}">
+    <div class="thumb" style="background-image:${img(p)}"></div>
+    <span class="mono no">${String(i+1).padStart(2,"0")}</span><h3>${esc(p.title)}</h3>
+    <span class="mono ty">${esc(p.type)}</span><span class="mono yr">${p.year}</span></div>`).join("");
+  $$(".row").forEach(r=>{const p=byId(r.dataset.id);
+    r.onclick=()=>{hoverOff();location.hash="p/"+p.id};
+    if(fine){r.onmouseenter=()=>{$("#list").classList.add("dim");hoverOn("View →",img(p))};
+             r.onmouseleave=()=>{$("#list").classList.remove("dim");hoverOff()}}});
+}
+const byId=id=>DATA.projects.find(p=>p.id===id);
+// Links count both ways.
+const neighbors=p=>DATA.projects.filter(q=>q!==p&&((p.links||[]).includes(q.id)||(q.links||[]).includes(p.id)));
+
+/* ---------- Project page ---------- */
+function openProj(id){const p=byId(id);if(!p)return go("work");
+  const nb=neighbors(p), n=Math.max(p.images?.length||0,3);
+  $("#projIn").innerHTML=`<h1>${esc(p.title)}</h1>
+   <div class="meta mono"><span>${esc(p.type)} — ${p.year}</span><span>${(p.tags||[]).map(esc).join(" / ")}</span>
+     ${p.url?`<a href="${esc(p.url)}" target="_blank" rel="noopener">Visit ↗</a>`:""}<span style="color:var(--mute)">${esc(p.summary)}</span></div>
+   <div class="body">${String(p.body||"").split(/\n\s*\n/).map(t=>`<p>${esc(t)}</p>`).join("")}</div>
+   <div class="imgs">${Array.from({length:n},(_,i)=>`<div class="ph" style="background-image:${img(p,i)}"></div>`).join("")}</div>
+   <div class="conn"><div><p class="mono" style="margin-bottom:10px">Connected projects (${nb.length})</p>
+     <div class="chips">${nb.map(q=>`<button class="chip" data-id="${q.id}">${esc(q.title)} <span class="mono">${esc(q.type)}</span></button>`).join("")}</div></div>
+     <svg class="g ego" id="ego"></svg></div>`;
+  $$("#projIn .chip").forEach(c=>{c.onclick=()=>location.hash="p/"+c.dataset.id;
+    if(fine){c.onmouseenter=()=>hoverOn("Open",img(byId(c.dataset.id)));c.onmouseleave=hoverOff}});
+  graph($("#ego"),[p,...nb],{focus:p.id,small:true});
+  const el=$("#proj");el.classList.add("on");el.scrollTop=0;document.body.style.overflow="hidden";
+}
+function closeProj(){$("#proj").classList.remove("on");document.body.style.overflow="";hoverOff()}
+$("#close").onclick=()=>{history.length>1?history.back():location.hash="work"};
+addEventListener("keydown",e=>{if(e.key==="Escape"&&$("#proj").classList.contains("on"))$("#close").click()});
+
+/* ---------- Graph (Atlas + project ego graph) ----------
+   Small force layout. Project nodes are circles coloured by type; tag nodes are dark dots.
+   Hover or tap a node to highlight its links. Click a project to open it. */
+function graph(svg,projects,opt={}){
+  const W=svg.clientWidth||800,H=svg.clientHeight||500,NS="http://www.w3.org/2000/svg";
+  const nodes=projects.map(p=>({id:p.id,label:p.title,p,r:opt.focus===p.id?11:7}));
+  const ids=new Set(nodes.map(n=>n.id)),links=[];
+  projects.forEach(p=>(p.links||[]).forEach(t=>{if(ids.has(t)&&!links.some(l=>l.s===t&&l.t===p.id))links.push({s:p.id,t})}));
+  if(!opt.small){const tags=new Map();projects.forEach(p=>(p.tags||[]).forEach(t=>{
+      if(!tags.has(t)){tags.set(t,1);nodes.push({id:"#"+t,label:"#"+t,tag:1,r:3})}links.push({s:p.id,t:"#"+t,w:.4})}))}
+  const M=new Map(nodes.map(n=>[n.id,n]));
+  nodes.forEach((n,i)=>{const a=i/nodes.length*Math.PI*2;n.x=W/2+Math.cos(a)*W*.3;n.y=H/2+Math.sin(a)*H*.3;n.vx=n.vy=0});
+  if(opt.focus){const f=M.get(opt.focus);f.x=W/2;f.y=H/2;f.fixed=1}
+  svg.innerHTML="";
+  const L=links.map(l=>{const e=document.createElementNS(NS,"line");svg.appendChild(e);return{...l,e,a:M.get(l.s),b:M.get(l.t)}});
+  const G=nodes.map(n=>{const g=document.createElementNS(NS,"g");g.setAttribute("class","n"+(n.tag?" tag":""));
+    g.innerHTML=`<circle r="${n.r}" ${n.p?`style="stroke:${TYPES[n.p.type]||"#141414"}"`:""}/><text x="${n.r+5}" y="3">${esc(n.label)}</text>`;
+    svg.appendChild(g);n.g=g;return g});
+  function hl(n){svg.classList.toggle("hl",!!n);
+    const near=new Set(n?[n.id]:[]);L.forEach(l=>{const on=n&&(l.a===n||l.b===n);l.e.classList.toggle("near",!!on);if(on){near.add(l.a.id);near.add(l.b.id)}});
+    nodes.forEach(m=>{m.g.classList.toggle("near",near.has(m.id));m.g.classList.toggle("focus",n===m);m.g.querySelector("circle").setAttribute("r",n===m?m.r+4:m.r)})}
+  let drag=null,moved=0,tapped=null;
+  nodes.forEach(n=>{
+    n.g.addEventListener("pointerenter",()=>{if(fine){hl(n);hoverOn(n.p?"Open":n.label,n.p?img(n.p):null)}});
+    n.g.addEventListener("pointerleave",()=>{if(fine&&!drag){hl(null);hoverOff()}});
+    n.g.addEventListener("pointerdown",e=>{drag=n;moved=0;n.fixed=1;svg.setPointerCapture(e.pointerId);e.stopPropagation()});
+  });
+  svg.onpointermove=e=>{if(!drag)return;const r=svg.getBoundingClientRect();drag.x=e.clientX-r.left;drag.y=e.clientY-r.top;moved++;heat=1};
+  svg.onpointerup=()=>{if(!drag)return;const n=drag;drag=null;if(n.id!==opt.focus)n.fixed=0;
+    if(moved<3){ // a tap or click
+      if(!fine&&tapped!==n){tapped=n;hl(n);return}   // first tap on touch: highlight
+      if(n.p&&n.id!==opt.focus){hoverOff();location.hash="p/"+n.id}}};
+  svg.onpointerdown=()=>{tapped=null;hl(null)};
+  let heat=1;
+  (function tick(){if(!svg.isConnected)return;
+    if(heat>.02){heat*=.985;
+      for(const a of nodes)for(const b of nodes){if(a===b)continue;const dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy+.01,f=(opt.small?2600:1800)/d2;a.vx+=dx*f*.02;a.vy+=dy*f*.02}
+      for(const l of L){const dx=l.b.x-l.a.x,dy=l.b.y-l.a.y,d=Math.hypot(dx,dy)||1,k=(d-(opt.small?110:l.w?70:140))*.004*(l.w||1);
+        l.a.vx+=dx/d*k*d*.1;l.a.vy+=dy/d*k*d*.1;l.b.vx-=dx/d*k*d*.1;l.b.vy-=dy/d*k*d*.1}
+      for(const n of nodes){n.vx+=(W/2-n.x)*.002;n.vy+=(H/2-n.y)*.002;if(!n.fixed){n.x+=n.vx*heat;n.y+=n.vy*heat}n.vx*=.6;n.vy*=.6;
+        n.x=Math.max(20,Math.min(W-90,n.x));n.y=Math.max(14,Math.min(H-14,n.y))}}
+    L.forEach(l=>{l.e.setAttribute("x1",l.a.x);l.e.setAttribute("y1",l.a.y);l.e.setAttribute("x2",l.b.x);l.e.setAttribute("y2",l.b.y)});
+    nodes.forEach(n=>n.g.setAttribute("transform",`translate(${n.x},${n.y})`));
+    requestAnimationFrame(tick)})();
+}
+function drawAtlas(){graph($("#atlasG"),DATA.projects);
+  $("#legend").innerHTML=Object.entries(TYPES).map(([k,c])=>`<span><i style="background:${c}"></i>${k}</span>`).join("")+`<span><i style="background:#141414;width:5px;height:5px"></i>tag</span>`}
+
+/* ---------- Repository mind map ---------- */
+const board=$("#board"),layer=$("#layer");
+let view={x:0,y:0,k:1},sel=[];
+function cardHTML(n){
+  const u=esc(n.url),yt=(n.url||"").match(/(?:youtu\.be\/|v=)([\w-]{11})/),vm=(n.url||"").match(/vimeo\.com\/(\d+)/);
+  let media="";
+  if(n.kind==="image"&&n.url)media=`<img src="${u}" alt="" loading="lazy" draggable="false">`;
+  if(n.kind==="video"&&n.url)media=yt?`<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}" allowfullscreen></iframe>`:vm?`<iframe src="https://player.vimeo.com/video/${vm[1]}" allowfullscreen></iframe>`:`<video src="${u}" controls muted playsinline></video>`;
+  if(n.kind==="link"&&n.url)media=`<a href="${u}" target="_blank" rel="noopener">${esc(new URL(n.url,location.href).hostname)} ↗</a>`;
+  return `<div class="k mono"><span>${esc(n.kind)}</span><span>${esc(n.date||"")}</span></div>${media}<div>${esc(n.text)}</div>`}
+function drawRepo(){
+  $$(".card").forEach(c=>c.remove());
+  DATA.repository.forEach(n=>{const c=document.createElement("div");c.className="card "+n.kind+(sel.includes(n.id)?" sel":"");
+    c.style.left=n.x+"px";c.style.top=n.y+"px";c.innerHTML=cardHTML(n);c.dataset.id=n.id;layer.appendChild(c);
+    let start=null;
+    c.onpointerdown=e=>{if(e.target.closest("a,iframe,video"))return;e.stopPropagation();c.setPointerCapture(e.pointerId);start={x:e.clientX,y:e.clientY,nx:n.x,ny:n.y,m:0}};
+    c.onpointermove=e=>{if(!start)return;start.m=Math.hypot(e.clientX-start.x,e.clientY-start.y);
+      n.x=start.nx+(e.clientX-start.x)/view.k;n.y=start.ny+(e.clientY-start.y)/view.k;c.style.left=n.x+"px";c.style.top=n.y+"px";edges()};
+    c.onpointerup=()=>{if(start&&start.m<4){sel=sel.includes(n.id)?sel.filter(i=>i!==n.id):[...sel,n.id].slice(-2);
+      $$(".card").forEach(k=>k.classList.toggle("sel",sel.includes(k.dataset.id)))}else saveRepo();start=null}});
+  edges();apply()}
+function edges(){const M=new Map(DATA.repository.map(n=>[n.id,n]));let s="";
+  DATA.repository.forEach(n=>(n.links||[]).forEach(t=>{const m=M.get(t);if(m)s+=`<line x1="${n.x+5000}" y1="${n.y+5000}" x2="${m.x+5000}" y2="${m.y+5000}"/>`}));
+  $("#edges").innerHTML=s}
+function apply(){layer.style.transform=`translate(${view.x}px,${view.y}px) scale(${view.k})`}
+// Pan with one pointer, pinch-zoom with two.
+const pts=new Map();let pan=null,pinch=null;
+board.addEventListener("pointerdown",e=>{if(e.target.closest(".tools,.card"))return;board.setPointerCapture(e.pointerId);pts.set(e.pointerId,e);
+  if(pts.size===1)pan={x:e.clientX-view.x,y:e.clientY-view.y};
+  if(pts.size===2){const[a,b]=[...pts.values()];pinch={d:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),k:view.k};pan=null}});
+board.addEventListener("pointermove",e=>{if(!pts.has(e.pointerId))return;pts.set(e.pointerId,e);
+  if(pan){view.x=e.clientX-pan.x;view.y=e.clientY-pan.y;apply()}
+  if(pinch&&pts.size===2){const[a,b]=[...pts.values()];view.k=Math.max(.2,Math.min(3,pinch.k*Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)/pinch.d));apply()}});
+const up=e=>{pts.delete(e.pointerId);if(pts.size<2)pinch=null;if(!pts.size)pan=null};
+board.addEventListener("pointerup",up);board.addEventListener("pointercancel",up);
+board.addEventListener("wheel",e=>{e.preventDefault();const k=Math.max(.2,Math.min(3,view.k*Math.exp(-e.deltaY*.001)));
+  const r=board.getBoundingClientRect(),ox=e.clientX-r.left-r.width/2,oy=e.clientY-r.top-r.height/2;
+  view.x=ox-(ox-view.x)*k/view.k;view.y=oy-(oy-view.y)*k/view.k;view.k=k;apply()},{passive:false});
+// Tools
+$("#addBtn").onclick=()=>{const f=$("#addForm");f.reset();f.date.value=today();$("#dlg").showModal()};
+$("#dlg").addEventListener("close",()=>{if($("#dlg").returnValue!=="ok")return;const f=$("#addForm");
+  const n={id:"n"+Date.now().toString(36),kind:f.kind.value,url:f.url.value.trim()||undefined,text:f.text.value.trim(),
+    date:f.date.value||today(),links:[...sel],x:-view.x/view.k+(Math.random()-.5)*80,y:-view.y/view.k+(Math.random()-.5)*80};
+  DATA.repository.push(n);sel=[n.id];saveRepo();drawRepo()});
+$("#linkBtn").onclick=()=>{if(sel.length!==2)return alert("Select two cards first.");
+  const a=DATA.repository.find(n=>n.id===sel[0]);a.links=[...new Set([...(a.links||[]),sel[1]])];saveRepo();edges()};
+$("#delBtn").onclick=()=>{if(!sel.length||!confirm(`Delete ${sel.length} card(s)?`))return;
+  DATA.repository=DATA.repository.filter(n=>!sel.includes(n.id));DATA.repository.forEach(n=>n.links=(n.links||[]).filter(t=>!sel.includes(t)));sel=[];saveRepo();drawRepo()};
+$("#expBtn").onclick=()=>{const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify({repository:DATA.repository},null,2)],{type:"application/json"}));a.download="repository.json";a.click()};
+$("#impIn").onchange=async e=>{const f=e.target.files[0];if(!f)return;const j=JSON.parse(await f.text());mergeRepo(j.repository||j);saveRepo();drawRepo()};
+
+addEventListener("resize",()=>{if($("#s-atlas").classList.contains("on"))drawAtlas()});
+load().then(()=>{drawIndex();route()});
+</script>
+</body>
+</html>
