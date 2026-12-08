@@ -1,0 +1,15 @@
+{
+  "projects": [
+    {"id":"globe","title":"Globe","type":"architecture","year":2025,"tags":["geodesic","fabrication","mapping"],"links":["atlas-data","morphaic","lattice"],"summary":"A geodesic pavilion. Its panels are made from projected world-map data.","images":[],"body":"Replace this text with the project description. Use blank lines to separate paragraphs.\n\nThe connected projects show below. They also show in the Atlas graph."},
+    {"id":"lattice","title":"Lattice House","type":"architecture","year":2024,"tags":["timber","fabrication"],"links":["globe"],"summary":"A timber lattice residence.","images":[],"body":"Project text."},
+    {"id":"atlas-data","title":"Atlas of Light","type":"data","year":2025,"tags":["mapping","light"],"links":["globe","essay-light"],"summary":"A data visualization of night-light luminosity.","images":[],"body":"Project text."},
+    {"id":"morphaic","title":"Morphaic","type":"software","year":2026,"tags":["collage","mapping","tools"],"links":["globe","atlas-data"],"url":"https://github.com/diafanous/morphaic","summary":"A desktop studio for collage, maps and relief.","images":[],"body":"Project text."},
+    {"id":"essay-light","title":"On Diaphanous Surfaces","type":"writing","year":2024,"tags":["light","theory"],"links":["atlas-data","book-one"],"summary":"An essay on translucency in architecture.","images":[],"body":"Essay text."},
+    {"id":"book-one","title":"Field Notes, Vol. 1","type":"book","year":2023,"tags":["theory","drawing"],"links":["essay-light","lattice"],"summary":"A book of drawings and notes.","images":[],"body":"Book text."}
+  ],
+  "repository": [
+    {"id":"n1","kind":"note","date":"2026-12-08","text":"First note. Notes get today's date by default.","links":["n2"],"x":0,"y":0},
+    {"id":"n2","kind":"link","url":"https://github.com/diafanous/morphaic","text":"Morphaic repo","links":[],"x":260,"y":-80},
+    {"id":"n3","kind":"text","text":"A loose idea about light and mapping.","links":["n1"],"x":-240,"y":120}
+  ]
+}
